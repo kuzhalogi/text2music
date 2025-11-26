@@ -23,7 +23,7 @@ This project utilizes a **Latent Diffusion Model (LDM)** architecture, which sig
 
 ---
 
-## **My Role (Team Lead)**
+## **My Role **
 
 My responsibilities system design, technical execution, and project management.
 
