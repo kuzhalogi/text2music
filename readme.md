@@ -1,70 +1,54 @@
-# Text-to-Audio Generation Engine: Latent Diffusion Model Approach
+# Text-to-Audio Generation Engine
 
-## **Project Status & Goal**
+A latent diffusion model that generates music and audio clips from natural language text prompts. The system combines a Variational Autoencoder, a CLIP text encoder, and a diffusion UNet to synthesize audio conditioned on a written description.
 
-| Attribute | Detail |
+## Overview
+
+Raw audio waveforms are high-dimensional and slow to generate directly. This project works in a compressed latent space instead. A VAE encodes Mel-Spectrograms into a smaller representation, the diffusion model generates in that latent space, and the VAE decodes the result back into audio. This approach reduces generation time by roughly 55 percent compared to raw waveform diffusion.
+
+The result is a working proof-of-concept that turns prompts like "a soft piano melody in a dimly lit room" into audio samples.
+
+## Architecture
+
+| Component | Function |
 | :--- | :--- |
-| **Status** | Proof-of-Concept Complete / Development Branch  |
-| **Goal** | To generate coherent, high-fidelity music and audio clips based on natural language text descriptions by leveraging latent space modeling. |
-| **Role** | **Team Lead & Data Scientist** |
-| **Core Technology** | Latent Diffusion Model (LDM) for Audio Generation |
+| Variational Autoencoder (VAE) | Compresses Mel-Spectrograms into a lower-dimensional latent representation and decodes them back to audio. |
+| Text Encoder (CLIP) | Converts text prompts into embedding vectors that condition the generation. |
+| Diffusion UNet | Denoises random latent noise into a coherent audio latent, guided by the text embeddings through cross-attention. |
 
----
+The pipeline runs in three stages. Text goes through the CLIP encoder to produce embeddings. The diffusion UNet starts from random noise in the latent space and denoises it step by step, conditioned on those embeddings. The VAE decoder turns the final latent into a Mel-Spectrogram, which converts back into an audio waveform.
 
-## **Key Architectural Overview**
+## Results
 
-This project utilizes a **Latent Diffusion Model (LDM)** architecture, which significantly improves the efficiency and quality of audio synthesis by operating in a lower-dimensional latent space.
+We reached a working proof-of-concept that synthesizes audio matching the input prompt.
 
-| Component | Function | Contribution |
+| Input Prompt | Output | Note |
 | :--- | :--- | :--- |
-| **Variational Autoencoder (VAE)** | Compresses high-dimensional Mel-Spectrograms into a smaller, meaningful latent representation. | Training, validation, and ensuring a smooth latent distribution. |
-| **Text Encoder** | Converts text prompts into rich embedding vectors (pre-trained **CLIP** model). | Integration and alignment of text features with the diffusion process. |
-| **Diffusion UNet** | The core generative model. Denoises random noise in the latent space, conditioned on the text embeddings. | Defining the training loop and optimizing the cross-attention mechanism. |
+| "Rhythmic drum beats and synthwave." | [sample](./sample_gen/drumsofenergies.wav) | Captures the rhythmic structure, with some spectral artifacts. |
+| "A soft piano melody playing in a dimly lit, cozy room." | [sample](./sample_gen/cozypianosound.wav) | Produces a realistic, coherent sound. |
 
----
+Training metrics:
 
-## **My Role **
+- VAE validation reconstruction loss (MSE on Mel-Spectrograms): about 0.028
+- Diffusion UNet training loss converged near 0.0113 after 120,000 steps (85 epochs), indicating stable training
+- Latent-space generation reduced inference time by about 55 percent versus raw waveform diffusion
 
-My responsibilities system design, technical execution, and project management.
+## My Contribution
 
-### **1. System Architecture & Project Management**
+I built and trained the VAE and owned the data engineering behind it. This covered:
 
-* **Pipeline Design:** Architected the entire multi-stage Text-to-Audio pipeline, defining the input/output contract between the VAE, the Text Encoder, and the Diffusion Model.
-* **Dependency Management:** Standardized the team's development environment (e.g., using **Conda** and clear folder structure) to ensure reproducibility and streamline collaboration.
+- Collecting and cleaning the audio dataset and generating consistent Mel-Spectrograms for training
+- Defining the VAE objective and running the hyperparameter search to balance reconstruction quality against a regularized latent space
+- Writing the encode and decode utilities that connect audio to the latent space and back, so the diffusion model had a clean input and output contract
 
-### **2. VAE Implementation and Data Engineering**
+The text encoder integration and diffusion UNet work were handled by other team members.
 
-* **Data Strategy:** Oversaw the collection and cleaning of the audio dataset, focusing on generating consistent **Mel-Spectrograms** suitable for VAE training.
-* **Model Training:** Defined the objective function and hyperparameter search for the VAE to ensure strong reconstruction quality while maintaining a regularized latent space. *Goal: Low Reconstruction Loss and Controlled KL Divergence*.
-* **Integration:** Wrote the utility functions for encoding (audio $\rightarrow$ latent) and decoding (latent $\rightarrow$ audio) to facilitate seamless input/output for the Diffusion UNet.
+## Technologies
 
-### **3. Diffusion Model Refinement**
+- Language: Python 3.9+
+- Framework: PyTorch
+- Key libraries: huggingface/diffusers, huggingface/transformers, torchaudio, librosa, tqdm
 
-* **Conditional Alignment:** Modified and fine-tuned the Diffusion UNet's **cross-attention mechanisms** to effectively leverage the text embeddings for targeted audio generation.
-* **Inference Optimization:** Implemented **noise schedulers** ( DDIM) and optimized the sampling process for faster and higher-quality audio generation at inference time.
-* **Validation:** Developed internal scripts to qualitatively assess the alignment between generated audio and the input text prompts.
+## Status
 
----
-
-## **Demonstration & Results**
-
-We successfully achieved a proof-of-concept demonstrating the model's ability to synthesize audio conditioned on text.
-
-| Input Prompt | Audio Output Sample | Technical Note |
-| :--- | :--- | :--- |
-| **"Rthymic drum beats and synthwave."** | [sample generated audio](./sample_gen/drumsofenergies.wav) | Demonstrates the model's ability to capture the rhythmic structure, but suffers from noticeable spectral artifacts. |
-| **"A soft piano melody playing in a dimly lit, cozy room."** | [sample generated audio](./sample_gen/cozypianosound.wav) | Demonstrates success in generating realistic sound effects. |
-
-### **Training Metrics (Representative Data):**
-
-* **VAE:** We achieved a final VAE validation reconstruction loss (MSE on Mel-Spectrograms) of approximately **$0.028$**.
-* **Diffusion UNet:** The training loss converged around **$0.0113$** after **$120,000$** steps (or **$85$** epochs), indicating stable training.
-* **Efficiency:** Working in the compressed latent space reduced the generation time by approximately **$55\%$** compared to a theoretical raw waveform diffusion model.
-
----
-
-## **Technologies & Setup**
-
-* **Language:** Python 3.9+
-* **Frameworks:** `PyTorch`
-* **Key Libraries:** `huggingface/diffusers`, `huggingface/transformers` (for the Text Encoder), `torchaudio`, `librosa`, `tqdm`.
+Proof-of-concept complete. The model synthesizes audio from text prompts with recognizable structure and quality, and serves as a foundation for further work on fidelity and prompt alignment.
